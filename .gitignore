@@ -1,27 +1,34 @@
+# Virtual environments
 venv/
 env/
 ENV/
+.venv/
 
-
+# Bytecode
 __pycache__/
 *.py[cod]
 *$py.class
 
-#IDE files
-#1st 3 lines are python virtual environments
-#starting from __pycache__, its cache files/python byte-compiled
-#IDE files
+# Tooling caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+.coverage
+dist/
+build/
+*.egg-info/
+
+# Editors
 .vscode/
 .idea
-
-#Local logs & OS noise
-*.log
-.DS_Store
-
-__pycache__/
-*.pyc
 *.swp
 *.swo
-.env
+
+# Local state (v0.4 snapshots, v0.5 audit log)
 .configsentinel/
-venv/
+
+# Secrets / OS noise
+.env
+*.log
+.DS_Store

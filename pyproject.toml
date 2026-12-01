@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "configsentinel"
+version = "0.2.0"
+description = "Local-first configuration scanner and SRE copilot for Linux and WSL2"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = [
+    "networkx>=3.2,<4",
+    "requests>=2.31,<3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<9", "ruff>=0.6", "mypy>=1.11"]
+
+[project.scripts]
+configsentinel = "configsentinel.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["configsentinel*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM"]
+# The formatter owns line wrapping; long string literals are unavoidable in
+# finding text and remediation hints, so E501 only produces noise.
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# S101 bans bare asserts in library code. Tests are made of them.
+"tests/*" = ["S101"]
+
+[tool.mypy]
+python_version = "3.10"
+warn_unused_ignores = true
+warn_redundant_casts = true
+disallow_untyped_defs = true
+ignore_missing_imports = true
