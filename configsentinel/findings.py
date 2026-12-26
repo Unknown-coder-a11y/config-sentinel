@@ -1,26 +1,36 @@
-"""The unit of output: a Finding.
+"""Findings: the product surface of ConfigSentinel.
 
-Findings come from deterministic checks, never from the model. Every field
-exists for something later: `id` for grepping and suppressions, `fingerprint`
-for baseline diffing (v0.2 drift detection), `check_version` so changing a check
-invalidates old baselines instead of silently disagreeing with them.
+Checks produce Finding objects, the CLI prints them, the model (later) only
+explains them, and the audit log (later) records them.
 """
-
 from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
 
-_ORDER = (Severity.INFO, Severity.LOW, Severity.MEDIUM, Severity.HIGH, Severity.CRITICAL)
-_RANK: dict[Severity, int] = {s: i for i, s in enumerate(_ORDER)}
+class Severity(str, Enum):
+    INFO = "info"
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    CRITICAL = "critical"
 
 
-def severity_rank(severity: Severity) -> int:
-    return _RANK[severity]
+# This block must stay BELOW the class: it refers to Severity members.
+# Ranking lives in a plain dict instead of a property on the enum, which keeps
+# the enum trivial and works the same on every Python version.
+_RANK: dict[Severity, int] = {severity: i for i, severity in enumerate(Severity)}
+
+
+def severity_rank(severity: Severity | str) -> int:
+    """Higher number = more severe. Accepts a Severity or its string value."""
+    return _RANK[Severity(severity)]
+
+
 @dataclass(frozen=True)
 class Finding:
     id: str
@@ -33,7 +43,7 @@ class Finding:
     check_version: int = 1
 
     def fingerprint(self) -> str:
-        """Stable identity across runs, so a baseline can tell 'same issue' from 'new issue'."""
+        """Stable 12-char ID for 'the same problem' across scans (drift diffing, audit log)."""
         payload = json.dumps(
             {"id": self.id, "service": self.service, "evidence": self.evidence},
             sort_keys=True,
@@ -41,15 +51,23 @@ class Finding:
         )
         return hashlib.sha256(payload.encode()).hexdigest()[:12]
 
-    def to_dict(self) -> dict[str, Any]:
-        data = asdict(self)
-        data["severity"] = self.severity.value
-        data["fingerprint"] = self.fingerprint()
-        return data
-
     @property
     def sort_key(self) -> tuple[int, str, str]:
+        """Most severe first, then by id and title so output is deterministic."""
         return (-severity_rank(self.severity), self.id, self.title)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "title": self.title,
+            "severity": self.severity.value,
+            "service": self.service,
+            "detail": self.detail,
+            "evidence": self.evidence,
+            "remediation_hint": self.remediation_hint,
+            "check_version": self.check_version,
+            "fingerprint": self.fingerprint(),
+        }
 
 
 @dataclass
@@ -69,7 +87,6 @@ class ScanResult:
     def worst(self) -> Severity | None:
         return max((f.severity for f in self.findings), key=severity_rank, default=None)
 
-
     def exit_code(self, fail_on: str = "medium") -> int:
         """0 clean, 1 findings at or above the gate, 2 the scan was incomplete.
 
@@ -80,9 +97,9 @@ class ScanResult:
             return 2
         if fail_on == "never":
             return 0
-        threshold = Severity(fail_on)
-        return 1 if any(severity_rank(f.severity) >= severity_rank(threshold) for f in self.findings) else 0
-    
+        gate = severity_rank(fail_on)
+        return 1 if any(severity_rank(f.severity) >= gate for f in self.findings) else 0
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "schema_version": 1,

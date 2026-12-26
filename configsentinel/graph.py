@@ -1,42 +1,70 @@
+"""Topology graph: which service or process owns which listening socket.
+
+Fixes over v0.1: a fresh graph on every build (no stale nodes), namespaced node
+IDs (a service and a process can share a name), TCP and UDP sockets on the same
+port kept apart, and deterministic output (no set ordering).
+"""
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from typing import Any
+
 import networkx as nx
 
-class SystemGraphBuilder:
-    def __init__(self):
-        self.graph = nx.DiGraph()
+from .config import service_for_process
+from .discovery import ServiceState, Socket
 
-    def build_graph(self, raw_data: dict) -> nx.DiGraph:
-        services = raw_data.get("services", {})
-        sockets = raw_data.get("sockets", [])
 
-        # Add service nodes
-        for svc_name, details in services.items():
-            self.graph.add_node(svc_name, type="service", status=details.get("status"))
+def service_id(name: str) -> str:
+    return f"service:{name}"
 
-        # Link socket nodes to service processes
-        for s in sockets:
-            port_node = f"port:{s['port']}"
-            proc = s["process"]
-            self.graph.add_node(port_node, type="socket")
-            
-            # Map process aliases (e.g. sshd -> ssh)
-            matched_svc = proc
-            if proc == "sshd":
-                matched_svc = "ssh"
 
-            if matched_svc in services:
-                self.graph.add_edge(matched_svc, port_node, relation="listens_on")
-            elif proc != "unknown":
-                # Create process node if it's not a tracked systemd service
-                self.graph.add_node(proc, type="process")
-                self.graph.add_edge(proc, port_node, relation="listens_on")
+def build_graph(services: Mapping[str, ServiceState], sockets: Iterable[Socket]) -> nx.DiGraph:
+    """Sockets without a known owner are left out; the exposure check reports them."""
+    graph = nx.DiGraph()
+    for name in sorted(services):
+        graph.add_node(service_id(name), kind="service", name=name, status=services[name].status)
 
-        return self.graph
+    ordered = sorted(
+        sockets, key=lambda s: (s.port, s.proto, s.address, s.process or "", s.pid or 0)
+    )
+    for sock in ordered:
+        if sock.process is None:
+            continue
+        socket_node = f"socket:{sock.proto}:{sock.port}"
+        if socket_node not in graph:
+            graph.add_node(
+                socket_node, kind="socket", proto=sock.proto, port=sock.port,
+                binds=[], exposed=False,
+            )
+        attrs = graph.nodes[socket_node]
+        if sock.address not in attrs["binds"]:
+            attrs["binds"].append(sock.address)
+            attrs["binds"].sort()
+        attrs["exposed"] = attrs["exposed"] or sock.exposed
 
-    def get_subgraph(self, node_name: str) -> set:
-        """Extracts direct 1-hop dependencies for testing isolation."""
-        if node_name not in self.graph:
-            return set()
-        deps = {node_name}
-        deps.update(self.graph.predecessors(node_name))
-        deps.update(self.graph.successors(node_name))
-        return deps
+        owner = service_for_process(sock.process)
+        if owner is not None and owner in services:
+            owner_node = service_id(owner)
+        else:
+            owner_node = f"process:{sock.process}"
+            graph.add_node(owner_node, kind="process", name=sock.process)
+        graph.add_edge(owner_node, socket_node, relation="listens_on")
+    return graph
+
+
+def _plain(attrs: Mapping[str, Any]) -> dict[str, Any]:
+    return {k: (list(v) if isinstance(v, list) else v) for k, v in attrs.items()}
+
+
+def describe(graph: nx.DiGraph, node_id: str) -> dict[str, Any] | None:
+    """A node and its direct neighbours as plain, sorted, JSON-safe data."""
+    if node_id not in graph:
+        return None
+    ids = {node_id, *graph.predecessors(node_id), *graph.successors(node_id)}
+    sub = graph.subgraph(ids)
+    return {
+        "target": node_id,
+        "nodes": {n: _plain(sub.nodes[n]) for n in sorted(ids)},
+        "edges": sorted([u, v, data["relation"]] for u, v, data in sub.edges(data=True)),
+    }

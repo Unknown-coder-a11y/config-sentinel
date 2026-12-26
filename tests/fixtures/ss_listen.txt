@@ -1,0 +1,9 @@
+udp UNCONN 0 0 127.0.0.53%lo:53 0.0.0.0:* users:(("systemd-resolve",pid=812,fd=13))
+tcp LISTEN 0 511 0.0.0.0:80 0.0.0.0:* users:(("nginx",pid=1234,fd=6))
+tcp LISTEN 0 511 0.0.0.0:22 0.0.0.0:* users:(("sshd",pid=900,fd=3))
+tcp LISTEN 0 4096 127.0.0.1:631 0.0.0.0:* users:(("cupsd",pid=701,fd=7))
+tcp LISTEN 0 511 [::]:80 [::]:* users:(("nginx",pid=1236,fd=6))
+tcp LISTEN 0 4096 0.0.0.0:5432 0.0.0.0:*
+udp UNCONN 0 0 0.0.0.0:53 0.0.0.0:* users:(("dnsmasq",pid=640,fd=4))
+udp UNCONN 0 0 0.0.0.0:53 0.0.0.0:* users:(("dnsmasq",pid=640,fd=4))
+tcp LISTEN 0 4096 *:8080 *:* users:(("python3",pid=4321,fd=3))
