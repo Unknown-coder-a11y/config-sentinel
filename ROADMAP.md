@@ -1,45 +1,47 @@
 # Roadmap
 
-Work is split into small, independent milestones. Each one ends with passing tests and its own commit. Checked items are done in the repository; unchecked items are planned.
+Work is split into small, independent milestones. Each ends with passing tests and its own commit. Checked items are done in the repository; unchecked items are planned.
 
-## v0.1: Prototype (current)
+## v0.1: Prototype (done)
 
 - [x] System discovery (sockets, `nginx` and `ssh` service state)
-- [x] NetworkX topology graph with 1-hop subgraph isolation
-- [x] Local LLM integration through Ollama
-- [x] Whitelisted command runner with timeout
-- [x] End-to-end pipeline in `main.py`
+- [x] NetworkX topology graph
+- [x] Local LLM prototype through Ollama
+- [x] Whitelisted command runner
+- [x] End-to-end demo pipeline
 
-## Housekeeping
+## v0.2: Safety core (in progress)
 
-- [ ] Fix `.gitignore` (misnamed), remove committed `.pyc` and swap files
-- [ ] Add `requirements.txt` and pin versions
-- [ ] Choose a license
-- [ ] Fill in or remove `config/quirks.yaml`
+- [x] Exact-command action registry with validated parameters (closes T2)
+- [x] Single process runner: absolute paths, `sudo -n`, minimal environment, process-group kill on timeout, output truncation (T5, T8)
+- [x] Findings model, severity levels, stable fingerprints, exit codes `0`/`1`/`2`
+- [x] Discovery fixes: bind addresses, `ssh`/`sshd` unit names, systemd-absent state reported as `unknown`, malformed lines no longer discard a scan, errors returned instead of swallowed
+- [x] Graph fixes: fresh graph per build, namespaced nodes, TCP and UDP kept apart, deterministic output
+- [x] Four checks: wildcard bind, unknown owner, failed service, unknown state
+- [x] CLI: `scan` (`--json`, `--fail-on`, `--target`, `--no-sudo`, `--graph`) and `sudoers`
+- [x] Terminal-safe output (T11)
+- [x] Unit tests against captured `ss` and `systemctl` output; policy tests (single process boundary, no shell)
+- [ ] Clearer hint when root still cannot see a socket owner
+- [ ] Local-model explainer: reads only findings, answers in schema-checked JSON, can only pick registry action IDs (T1, T3, T6)
+- [ ] `--explain` flag and tests against a fake Ollama (no model needed in CI)
+- [ ] GitHub Actions: lint, type check, tests
+- [ ] `SECURITY.md` with a disclosure address
+- [ ] Remove the v0.1 prototype at `configsentinel/ai/copilot.py` once replaced
 
-## v0.2: Safety core
+## v0.3: Configuration and drift
 
-*The first priority, because it closes the biggest known gap (THREAT_MODEL T2).*
-
-- [ ] Replace the binary whitelist with an exact-command action registry
-- [ ] Constrain model output to a JSON schema; the model can only pick registered action IDs
-- [ ] Pass measured service status to the model instead of a hardcoded value
-- [ ] Discovery: `sudo -n`, timeouts, record bind addresses, detect missing systemd (WSL2)
-- [ ] Governance: risk tiers as plain code, default deny for unknown paths and actions
-- [ ] Drift detection: baseline hashes and diffs of watched config files
-- [ ] Unit tests for the safety logic (path traversal and symlink cases included)
-
-## v0.3: Configuration and plugins
-
-- [ ] Move hardcoded settings (target, paths, model name) into a config file
-- [ ] Service definitions as small plugins, so adding a service means adding one file
+- [ ] Settings file (targets, model name, thresholds)
+- [ ] Service definitions as plugins, so adding a service means adding one file
+- [ ] Baseline hashes of watched config files and a structured diff against the last known-good state
+- [ ] PID and executable-path cross-check for ownership (T4)
 
 ## v0.4: Transactional remediation
 
+- [ ] Governance as plain code: risk tiers, default deny for unknown paths and actions
 - [ ] Snapshot with SHA-256 manifest before any change
 - [ ] Atomic writes, then verify (syntax check, reload, health check)
 - [ ] Automatic rollback when any verification step fails
-- [ ] `--apply` flow for hand-written patches, with dry-run by default
+- [ ] `--apply` flow for hand-written patches, dry-run by default
 
 ## v0.5: Audit log
 
@@ -47,11 +49,9 @@ Work is split into small, independent milestones. Each one ends with passing tes
 
 ## v0.6: More scanners
 
-Each is a standalone function that returns findings:
-
 - [ ] SSH configuration risks (for example root login enabled)
-- [ ] Services bound to all interfaces
-- [ ] Permissions on sensitive files and world-writable configs
+- [ ] World-writable and wrongly-owned sensitive files
+- [ ] More services
 
 ## v0.7: Model-proposed patches
 
@@ -61,13 +61,13 @@ Each is a standalone function that returns findings:
 
 ## v1.0: Polish
 
-- [ ] CLI subcommands (`scan`, `baseline`, `apply`, `rollback`)
 - [ ] Packaging and installation docs
+- [ ] Lockfile and dependency auditing (T9)
 - [ ] Updated threat model
 
 ## Working agreements
 
 - One branch per milestone, merged only when its tests pass.
-- Safety-related behavior gets a test first.
-- Modules talk to each other through plain data (dicts), not each other's internals.
+- Safety-related behaviour gets a test first.
+- Modules talk to each other through plain data, not each other's internals.
 - Every new capability updates `THREAT_MODEL.md`.
