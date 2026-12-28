@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from configsentinel.discovery import HostSnapshot, ServiceState, Socket
+from configsentinel.discovery import HostSnapshot, Socket
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

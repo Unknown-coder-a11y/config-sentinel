@@ -32,3 +32,6 @@ build/
 .env
 *.log
 .DS_Store
+
+# Windows download markers seen from WSL
+*:Zone.Identifier

@@ -64,7 +64,7 @@ def unattributed(snapshot):
 def test_unowned_sockets_become_one_finding_not_one_per_socket():
     snap = make_snapshot([unowned(9001), unowned(9002), unowned(9003, "127.0.0.1")])
     (f,) = unattributed(snap)
-    assert "3 listening sockets have an unknown owner" == f.title
+    assert f.title == "3 listening sockets have an unknown owner"
     assert f.evidence["count"] == 3 and f.evidence["exposed"] == 2
     assert [s["port"] for s in f.evidence["sockets"]] == [9001, 9002, 9003]
 

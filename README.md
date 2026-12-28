@@ -1,5 +1,7 @@
 # ConfigSentinel
 
+[![CI](https://github.com/Unknown-coder-a11y/config-sentinel/actions/workflows/ci.yml/badge.svg)](https://github.com/Unknown-coder-a11y/config-sentinel/actions/workflows/ci.yml)
+
 A local-first configuration scanner for Linux and WSL2. It inspects what is listening on a host and what state its services are in, reports risky findings with a severity, and exits with a code that works in CI. The scanner makes no network connections and **never modifies the system**.
 
 > **Status: v0.2, in development.** Scanning, findings, and the safe command runner work and are tested. The local-model explainer, drift detection, and automated remediation are **not implemented yet**. See [Known limitations](#known-limitations) and [ROADMAP.md](ROADMAP.md).

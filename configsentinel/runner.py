@@ -6,6 +6,7 @@ a minimal environment, a process-group kill on timeout, and an output cap.
 """
 from __future__ import annotations
 
+import contextlib
 import os
 import signal
 import subprocess
@@ -74,10 +75,8 @@ def _kill_group(proc: subprocess.Popen[str]) -> None:
     try:
         os.killpg(proc.pid, signal.SIGKILL)
     except (ProcessLookupError, PermissionError):
-        try:
+        with contextlib.suppress(OSError):
             proc.kill()
-        except OSError:
-            pass
 
 
 def run_action(action_id: str, **params: str) -> Result:
@@ -97,7 +96,8 @@ def run_action(action_id: str, **params: str) -> Result:
         return Result(action.id, error=str(exc))
 
     try:
-        proc = subprocess.Popen(
+        # The one sanctioned process start: argv is built only from the action registry.
+        proc = subprocess.Popen(  # noqa: S603
             argv,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
