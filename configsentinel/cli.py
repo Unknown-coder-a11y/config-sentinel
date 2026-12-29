@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import getpass
 import json
 import os
@@ -128,9 +129,7 @@ def run() -> None:
         code = main()
         sys.stdout.flush()
     except BrokenPipeError:
-        try:
+        with contextlib.suppress(OSError, ValueError):
             os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
-        except (OSError, ValueError):
-            pass
         code = 0
     raise SystemExit(code)

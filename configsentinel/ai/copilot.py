@@ -1,8 +1,11 @@
+
+from typing import Any
+
 import requests
-import json
+
 
 class ConfigCopilot:
-    def __init__(self, model_name="qwen2.5-coder:1.5b", base_url="http://localhost:11434"):
+    def __init__(self, model_name: str = "qwen2.5-coder:1.5b", base_url: str = "http://localhost:11434") -> None:
         self.model_name = model_name
         self.base_url = f"{base_url}/api/generate"
 
@@ -15,7 +18,7 @@ Active Topology Dependencies: {list(subgraph_nodes)}
 Task: Provide a concise diagnosis (max 2 sentences) and propose the exact configuration verification command or patch needed. Keep response concise and structured.
 """
         
-        payload = {
+        payload: dict[str, Any] = {
             "model": self.model_name,
             "prompt": prompt,
             "stream": False

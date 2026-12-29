@@ -40,8 +40,10 @@ select = ["E", "F", "I", "B", "UP", "S", "SIM"]
 ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
-# S101 bans bare asserts in library code. Tests are made of them.
-"tests/*" = ["S101"]
+# S101 bans bare asserts in library code and S104 flags the string "0.0.0.0";
+# tests are made of asserts and use wildcard addresses as test data. S311
+# flags a seeded shuffle that is only there to prove ordering independence.
+"tests/*" = ["S101", "S104", "S311"]
 
 [tool.mypy]
 python_version = "3.10"

@@ -15,7 +15,7 @@ from .config import DEFAULT_TARGETS, SERVICE_DEFS, ServiceDef
 from .runner import Result, run_action
 from .sanitize import safe_text
 
-WILDCARD_ADDRS = frozenset({"0.0.0.0", "::", "*"})
+WILDCARD_ADDRS = frozenset({"0.0.0.0", "::", "*"})  # noqa: S104 - addresses to detect, not a bind
 _USERS = re.compile(r'users:\(\("([^"]+)",pid=(\d+)')
 
 # Best to worst. "unknown" is anything not listed here.

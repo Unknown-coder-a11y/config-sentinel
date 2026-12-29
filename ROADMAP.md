@@ -24,7 +24,7 @@ Work is split into small, independent milestones. Each ends with passing tests a
 - [ ] Clearer hint when root still cannot see a socket owner
 - [ ] Local-model explainer: reads only findings, answers in schema-checked JSON, can only pick registry action IDs (T1, T3, T6)
 - [ ] `--explain` flag and tests against a fake Ollama (no model needed in CI)
-- [ ] GitHub Actions: lint, type check, tests
+- [x] GitHub Actions on Python 3.10 to 3.14: ruff, mypy, pytest; actions pinned to commit SHAs; Dependabot for actions and pip
 - [ ] `SECURITY.md` with a disclosure address
 - [ ] Remove the v0.1 prototype at `configsentinel/ai/copilot.py` once replaced
 

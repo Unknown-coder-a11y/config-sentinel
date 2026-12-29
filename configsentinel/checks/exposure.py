@@ -50,12 +50,13 @@ class WildcardBindCheck:
         for sock in snapshot.sockets:
             if not sock.exposed:
                 continue
-            label, severity = SENSITIVE_PORTS.get(sock.port, (None, None))
+            sensitive = SENSITIVE_PORTS.get(sock.port)
             hint = (
                 "Bind it to 127.0.0.1 or a specific internal address unless it must be "
                 "public, and restrict access with a firewall."
             )
-            if label is not None:
+            if sensitive is not None:
+                label, severity = sensitive
                 title = f"{label} listens on all interfaces ({sock.proto}/{sock.port})"
             elif sock.port in EXPECTED_PUBLIC_PORTS:
                 title = f"{sock.proto.upper()} port {sock.port} listens on all interfaces"

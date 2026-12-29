@@ -5,6 +5,7 @@ import pytest
 from helpers import fixture_text
 
 from configsentinel import discovery
+from configsentinel.config import SERVICE_DEFS
 from configsentinel.discovery import (
     Socket,
     classify_systemctl,
@@ -13,9 +14,7 @@ from configsentinel.discovery import (
     probe_service,
     scan_sockets,
 )
-from configsentinel.config import SERVICE_DEFS
 from configsentinel.runner import Result
-
 
 # ---- parse_sockets ---------------------------------------------------------
 
