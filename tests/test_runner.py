@@ -46,8 +46,8 @@ def fake_popen(monkeypatch):
 def alive(pid: int) -> bool:
     try:
         stat = Path(f"/proc/{pid}/stat").read_text()
-    except FileNotFoundError:
-        return False
+    except (FileNotFoundError, ProcessLookupError):
+        return False  # the process vanished, possibly in the middle of the read
     return stat.rsplit(")", 1)[1].split()[0] not in ("Z", "X")  # zombies are dead
 
 
@@ -217,3 +217,13 @@ def test_no_shell_true_or_os_system_anywhere_in_the_package():
         assert not re.search(r"shell\s*=\s*True", text), path
         assert "os.system" not in text, path
         assert "os.popen" not in text, path
+
+
+def test_alive_treats_a_process_vanishing_mid_read_as_dead(monkeypatch):
+    # Regression test: reading /proc/<pid>/stat can raise ProcessLookupError, not only
+    # FileNotFoundError, if the process exits at exactly the wrong moment.
+    def vanish(self, *args, **kwargs):
+        raise ProcessLookupError(3, "No such process")
+
+    monkeypatch.setattr(Path, "read_text", vanish)
+    assert alive(12345) is False
