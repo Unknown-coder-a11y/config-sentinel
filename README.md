@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/Unknown-coder-a11y/config-sentinel/actions/workflows/ci.yml/badge.svg)](https://github.com/Unknown-coder-a11y/config-sentinel/actions/workflows/ci.yml)
 
-A local-first configuration scanner for Linux and WSL2. It inspects what is listening on a host and what state its services are in, reports risky findings with a severity, and exits with a code that works in CI. The scanner makes no network connections and **never modifies the system**.
+A local-first configuration scanner for Linux and WSL2. It inspects what is listening on a host and what state its services are in, reports risky findings with a severity, and exits with a code that works in CI. The scanner makes no network connections and **never modifies the system**. The optional `--explain` flag talks only to a local Ollama server, and refuses any endpoint that is not on this machine unless you explicitly override it.
 
-> **Status: v0.2, in development.** Scanning, findings, and the safe command runner work and are tested. The local-model explainer, drift detection, and automated remediation are **not implemented yet**. See [Known limitations](#known-limitations) and [ROADMAP.md](ROADMAP.md).
+> **Status: v0.2, in development.** Scanning, findings, and the safe command runner work and are tested. The optional local-model explainer works; drift detection and automated remediation are **not implemented yet**. See [Known limitations](#known-limitations) and [ROADMAP.md](ROADMAP.md).
 
 ## What it does today
 
@@ -52,8 +52,24 @@ python -m configsentinel scan --json              # machine-readable output
 python -m configsentinel scan --target nginx      # inspect one service (repeatable)
 python -m configsentinel scan --fail-on high      # exit 1 only for HIGH or CRITICAL findings
 python -m configsentinel scan --graph             # also print a topology summary
+python -m configsentinel scan --explain           # add a local-model explanation (see below)
 python -m configsentinel sudoers                  # print the sudoers rule the scan needs
 ```
+
+### Optional: a local-model explanation
+
+`--explain` asks a small model running on your own machine to summarise the findings in plain language and to name one follow-up check. It is **advisory only**:
+
+```bash
+ollama pull qwen2.5-coder:1.5b          # once; any Ollama model works via --model
+python -m configsentinel scan --explain
+```
+
+- The model sees only the findings, as data, and is told not to follow instructions inside them. Scanned text is sanitised, length-capped, and escaped so it cannot close the data block.
+- It answers in JSON that is validated. The only follow-up it can name is an ID from the action registry that takes no parameters, anything else becomes `none`, and the CLI only prints the suggestion. **Nothing the model says is ever executed.**
+- The endpoint must be on this machine (`127.0.0.1`, `localhost`, or `::1`). `--allow-remote-model` overrides that, and then your findings leave the machine.
+- If Ollama is not running or the model is missing, you get a warning and the normal scan result. The explanation never changes the exit code.
+- A 1.5B model can be vague or wrong. Treat its text as a hint, and the findings themselves as the facts.
 
 ### Exit codes
 
@@ -97,7 +113,7 @@ configsentinel/
   sanitize.py    safe-to-print text
   config.py      tracked services as data
   cli.py         command line interface
-  ai/copilot.py  v0.1 prototype, not used by the CLI yet
+  explain.py     optional local-model explainer (advisory only)
 tests/           unit tests and captured ss/systemctl fixtures
 ```
 
@@ -109,9 +125,9 @@ python -m pytest        # quiet by default (see pyproject.toml); add -v for name
 
 ## Known limitations
 
-- **No model integration yet.** The local-LLM explainer is planned (see the roadmap). `configsentinel/ai/copilot.py` is the original prototype and is not used by the scanner.
+- **The explainer is advisory and small.** A 1.5B model can be wrong or vague, which is why it only reads findings, cannot run anything, and its output is validated. It is optional and off by default.
 - **Only `nginx` and `ssh` are tracked,** and there is no drift detection, rollback, or remediation yet.
-- **Some sockets stay unowned even with root** (for example WSL2's internal DNS), so the unknown-owner finding can remain at INFO. Wording for this case is still to be improved.
+- **Some sockets stay unowned even with root** (for example WSL2's internal DNS). The unknown-owner finding then says so instead of asking for sudo, and stays at INFO unless one of them is exposed.
 - **Ownership is based on process names,** which processes choose themselves. A process can be attributed to the wrong service.
 - **Output truncation is not a memory limit,** and a timeout may be unable to kill a root-owned child started through `sudo`. Registry commands are chosen so neither matters in practice.
 - **Service state needs systemd.** On WSL2 without it, state is `unknown` by design.

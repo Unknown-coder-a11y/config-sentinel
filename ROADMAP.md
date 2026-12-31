@@ -21,12 +21,12 @@ Work is split into small, independent milestones. Each ends with passing tests a
 - [x] CLI: `scan` (`--json`, `--fail-on`, `--target`, `--no-sudo`, `--graph`) and `sudoers`
 - [x] Terminal-safe output (T11)
 - [x] Unit tests against captured `ss` and `systemctl` output; policy tests (single process boundary, no shell)
-- [ ] Clearer hint when root still cannot see a socket owner
-- [ ] Local-model explainer: reads only findings, answers in schema-checked JSON, can only pick registry action IDs (T1, T3, T6)
-- [ ] `--explain` flag and tests against a fake Ollama (no model needed in CI)
+- [x] Clearer wording when root still cannot see a socket owner
+- [x] Local-model explainer: reads only findings, answers in schema-checked JSON, can only name registry actions, loopback-only endpoint by default (T1, T3, T6)
+- [x] `--explain` flag and tests against a fake Ollama server (no model needed in CI)
 - [x] GitHub Actions on Python 3.10 to 3.14: ruff, mypy, pytest; actions pinned to commit SHAs; Dependabot for actions and pip
 - [ ] `SECURITY.md` with a disclosure address
-- [ ] Remove the v0.1 prototype at `configsentinel/ai/copilot.py` once replaced
+- [x] Remove the v0.1 prototype `copilot.py`
 
 ## v0.3: Configuration and drift
 
