@@ -19,7 +19,7 @@ Applies to ConfigSentinel **v0.2**. This is a living document: update it wheneve
 | Source | Trust level | Why |
 |---|---|---|
 | Scanned data (process names, socket and service output, future config and log text) | **Untrusted** | Any process can choose its own name; files can contain arbitrary text |
-| LLM output (once integrated) | **Untrusted** | Small models hallucinate and can be steered by their input |
+| LLM output (optional `--explain`) | **Untrusted** | Small models hallucinate and can be steered by their input |
 | The sudoers rule the user installs | Trusted | The user decides what to grant, and the tool only prints the rule |
 | Files in `/usr/sbin`, `/usr/bin` and the other search directories | Trusted | Root-owned; anyone who can write there already has root |
 
@@ -27,12 +27,12 @@ Applies to ConfigSentinel **v0.2**. This is a living document: update it wheneve
 
 | ID | Threat | Status | Notes |
 |---|---|---|---|
-| T1 | Model output executed unsafely | **Not applicable yet** | The model is not wired into the scanner. By construction, the only way to start a process is `run_action(<registry id>)`, so when a model is added it can only select an action ID, never a command line. |
+| T1 | Model output executed unsafely | **Mitigated** | The explainer is optional and advisory. The only way to start a process is `run_action(<registry id>)`; the model's answer is parsed as JSON, and the single field that names an action is checked against the registry's parameterless actions (anything else becomes `none`). The CLI prints the suggestion and never runs it. Tests cover unregistered, wrongly-typed, and malformed answers. Residual: the summary text can still be wrong or misleading, so it is labelled advisory. |
 | T2 | Command whitelist bypass | **Closed** | Replaced the binary whitelist with an exact-command registry. Tests assert that no action contains shell metacharacters or state-changing verbs, that every binary is a bare name, that sudo actions take no parameters, and that parameters (a unit name) must fully match a strict pattern that cannot start with `-`. |
-| T3 | Prompt injection through scanned data | **Not applicable yet** | No model integration. Planned: delimit untrusted data in prompts, cap its size, validate output against a schema. |
+| T3 | Prompt injection through scanned data | **Mitigated** | The model sees only findings. Host-derived text is sanitised, length-capped, and JSON-escaped with `<` and `>` encoded, so it cannot close the `<findings>` block (tested with hostile titles, services, and evidence). The prompt tells the model to treat the block as data. Residual: no prompt can be proven injection-proof; the real defence is that a manipulated answer still cannot execute anything. |
 | T4 | Spoofed process names cause misattribution | **Open** | Socket ownership and service attribution use the process name reported by `ss`, which the process controls. Planned: cross-check the PID's executable path. |
 | T5 | Over-privileged execution | **Mitigated** | A single runner starts every process (enforced by a test); `sudo -n` never prompts; binaries are absolute paths from root-owned directories; the environment is minimal. Residual: the sudoers rule is installed by the user, and `nginx -t` parses the nginx configuration as root, so it is only as safe as the files under `/etc/nginx` (keep them root-owned). |
-| T6 | Local Ollama endpoint reachable by other processes | **Not applicable yet** | Becomes relevant with the explainer. Planned: document keeping it bound to `127.0.0.1`. |
+| T6 | Findings sent to an untrusted model endpoint | **Mitigated** | By default the endpoint must be a loopback address (`127.0.0.1`, `localhost`, `::1`); the check parses the URL properly, so `localhost.evil.com` and `127.0.0.1@evil.com` are refused, and it runs before any network use. `--allow-remote-model` overrides it explicitly. Residual: another local process could still talk to the unauthenticated Ollama port; keep Ollama bound to loopback. |
 | T7 | Sensitive data exposure | **Low** | Nothing is persisted. Output includes the hostname and kernel version. Future snapshots and baselines will go in a `0700` directory. |
 | T8 | Hangs and resource exhaustion | **Mitigated** | Every action has a timeout (a test caps it at 30 s), a timeout kills the whole process group, and output is truncated. Residual: truncation happens after the process ends, so it is not a memory limit, and a timeout may be unable to kill a root-owned child started through `sudo`. |
 | T9 | Dependency supply chain | **Partly mitigated** | Dependencies have bounded version ranges in `pyproject.toml`. CI actions are pinned to full commit SHAs and run with read-only permissions, and Dependabot proposes weekly updates for both actions and Python packages. Residual: no lockfile and no vulnerability audit step yet. |
@@ -43,7 +43,7 @@ Applies to ConfigSentinel **v0.2**. This is a living document: update it wheneve
 ## 5. Key gaps, in priority order
 
 1. **T4** is the main open weakness: attribution trusts a self-reported name.
-2. **T1, T3, T6** need design work before the model is integrated, and the model must not be added without closing them first.
+2. **Model text can still mislead.** T1, T3, and T6 are mitigated so a manipulated answer cannot run anything or reach a remote host, but a wrong summary is possible. It is labelled advisory.
 3. **T9** needs a lockfile and an audit step in CI.
 
 ## 6. Design rules

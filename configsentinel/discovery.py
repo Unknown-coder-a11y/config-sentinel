@@ -50,6 +50,8 @@ class HostSnapshot:
     sockets: tuple[Socket, ...]
     services: Mapping[str, ServiceState]
     systemd_available: bool
+    # True when the socket scan could see every owner (it ran as root or through sudo).
+    privileged: bool = False
 
 
 @dataclass
@@ -159,7 +161,10 @@ def discover(
     warnings: list[str] = []
     names = list(targets) if targets else list(DEFAULT_TARGETS)
 
+    privileged = os.geteuid() == 0  # root sees every socket owner without sudo
     sockets, socket_error = scan_sockets(use_sudo=use_sudo)
+    if socket_error is None and use_sudo:
+        privileged = True
     if socket_error and use_sudo:
         warnings.append(f"{socket_error}; retried without sudo, socket owners will be missing")
         sockets, socket_error = scan_sockets(use_sudo=False)
@@ -183,5 +188,5 @@ def discover(
         services[name] = state
         errors.extend(service_errors)
 
-    snapshot = HostSnapshot(tuple(sockets), services, has_systemd)
+    snapshot = HostSnapshot(tuple(sockets), services, has_systemd, privileged)
     return DiscoveryResult(snapshot=snapshot, errors=errors, warnings=warnings)

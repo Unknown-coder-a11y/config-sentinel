@@ -104,24 +104,32 @@ class UnattributedSocketCheck:
             for s in unowned[:MAX_LISTED_SOCKETS]
         ]
         noun = "socket has" if len(unowned) == 1 else "sockets have"
+        if snapshot.privileged:
+            reason = (
+                "They are unowned even with root privileges, so they most likely belong to "
+                "the kernel or, on WSL2, to the host's network layer."
+            )
+            hint = ""
+        else:
+            reason = (
+                "The process behind a socket usually can't be seen without root when it "
+                "belongs to another user."
+            )
+            hint = (
+                "Re-run with passwordless sudo for the scan commands "
+                "(`python -m configsentinel sudoers` prints the rule)."
+            )
         yield Finding(
             id=self.id,
             title=f"{len(unowned)} listening {noun} an unknown owner",
             severity=Severity.LOW if exposed else Severity.INFO,
-            detail=(
-                f"{exposed} of {len(unowned)} are bound to all interfaces. The process "
-                "behind a socket usually can't be seen without root when it belongs to "
-                "another user."
-            ),
+            detail=f"{exposed} of {len(unowned)} are bound to all interfaces. {reason}",
             evidence={
                 "count": len(unowned),
                 "exposed": exposed,
                 "sockets": listed,
                 "omitted": max(0, len(unowned) - MAX_LISTED_SOCKETS),
             },
-            remediation_hint=(
-                "Re-run with passwordless sudo for the scan commands "
-                "(`python -m configsentinel sudoers` prints the rule)."
-            ),
+            remediation_hint=hint,
             check_version=self.version,
         )

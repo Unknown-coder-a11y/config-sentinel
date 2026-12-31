@@ -10,9 +10,11 @@ import platform
 import sys
 from collections.abc import Sequence
 
+from .actions import REGISTRY
 from .checks import run_checks
 from .config import SERVICE_DEFS
 from .discovery import discover
+from .explain import DEFAULT_MODEL, DEFAULT_URL, ExplainError, explain_findings
 from .findings import ScanResult
 from .graph import build_graph
 from .runner import sudoers_commands
@@ -47,6 +49,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="exit 1 if any finding is at or above this severity (default: medium)",
     )
 
+    scan.add_argument(
+        "--explain", action="store_true",
+        help="ask a local Ollama model to explain the findings (advisory only; never runs anything)",
+    )
+    scan.add_argument("--model", default=DEFAULT_MODEL, help=f"Ollama model (default: {DEFAULT_MODEL})")
+    scan.add_argument("--ollama-url", default=DEFAULT_URL, help=f"Ollama endpoint (default: {DEFAULT_URL})")
+    scan.add_argument(
+        "--allow-remote-model", action="store_true",
+        help="allow a model endpoint that is not on this machine (findings will leave it)",
+    )
+
     sub.add_parser("sudoers", help="print the exact sudoers rule the scan needs (prints only)")
     return parser
 
@@ -73,6 +86,13 @@ def _render(result: ScanResult, graph_summary: str | None) -> str:
         lines.append("")
     counts = ", ".join(f"{n} {name}" for name, n in result.counts().items() if n)
     lines.append(f"{len(result.findings)} finding(s)" + (f": {counts}" if counts else ""))
+    if result.explanation:
+        model = safe_text(result.explanation.get("model", "model"), 80)
+        lines += ["", f"Explanation ({model}, local, advisory only):",
+                  f"  {safe_text(result.explanation.get('summary', ''), 700)}"]
+        action = str(result.explanation.get("next_action", "none"))
+        if action in REGISTRY:
+            lines.append(f"  Suggested follow-up (not run): {action}: {REGISTRY[action].description}")
     return "\n".join(lines)
 
 
@@ -90,6 +110,18 @@ def _cmd_scan(args: argparse.Namespace) -> int:
             "systemd_available": snapshot.systemd_available,
         },
     )
+    if args.explain:
+        try:
+            explanation = explain_findings(
+                findings, model=args.model, url=args.ollama_url,
+                allow_remote=args.allow_remote_model,
+            )
+        except ExplainError as exc:  # advisory only: never changes the scan's result
+            result.warnings.append(f"explainer unavailable: {safe_text(exc, 300)}")
+        else:
+            if explanation is not None:
+                result.explanation = explanation.to_dict()
+
     graph_summary = None
     if args.graph:
         graph = build_graph(snapshot.services, snapshot.sockets)

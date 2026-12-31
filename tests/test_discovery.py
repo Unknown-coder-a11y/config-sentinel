@@ -245,3 +245,33 @@ def test_runner_is_the_only_module_that_uses_subprocess():
             continue
         text = path.read_text()
         assert not re.search(r"\bsubprocess\b", text), f"{path} must go through runner.run_action"
+
+# ---- privilege tracking ----------------------------------------------------
+
+def _quiet_discover(monkeypatch, handler, euid, **kwargs):
+    fake_runner(monkeypatch, handler)
+    monkeypatch.setattr(discovery, "systemd_available", lambda: False)
+    monkeypatch.setattr(discovery.os, "geteuid", lambda: euid)
+    return discover(**kwargs)
+
+
+def test_a_successful_sudo_scan_is_privileged(monkeypatch):
+    result = _quiet_discover(monkeypatch, lambda a, p: ok(a, ""), euid=1000)
+    assert result.snapshot.privileged is True
+
+
+def test_after_a_sudo_failure_the_fallback_scan_is_not_privileged(monkeypatch):
+    def handler(action_id, params):
+        return Result(action_id, error="sudo needs a password") if action_id == "discover.sockets" else ok(action_id, "")
+
+    assert _quiet_discover(monkeypatch, handler, euid=1000).snapshot.privileged is False
+
+
+def test_a_scan_with_sudo_disabled_is_not_privileged(monkeypatch):
+    result = _quiet_discover(monkeypatch, lambda a, p: ok(a, ""), euid=1000, use_sudo=False)
+    assert result.snapshot.privileged is False
+
+
+def test_running_as_root_is_privileged_even_without_sudo(monkeypatch):
+    result = _quiet_discover(monkeypatch, lambda a, p: ok(a, ""), euid=0, use_sudo=False)
+    assert result.snapshot.privileged is True

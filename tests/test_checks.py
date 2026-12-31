@@ -185,3 +185,14 @@ def test_a_crashing_check_becomes_an_error_and_others_still_run():
 def test_ipv6_endpoints_are_bracketed_in_the_detail():
     f = findings_for(make_snapshot([make_socket(port=80, address="::")]))[0]
     assert "[::]:80" in f.detail and ":::80" not in f.detail
+
+def test_with_root_the_unowned_finding_does_not_ask_for_sudo():
+    (f,) = unattributed(make_snapshot([unowned(9001)], privileged=True))
+    assert f.remediation_hint == ""
+    assert "even with root privileges" in f.detail
+
+
+def test_without_root_the_unowned_finding_suggests_passwordless_sudo():
+    (f,) = unattributed(make_snapshot([unowned(9001)], privileged=False))
+    assert "passwordless sudo" in f.remediation_hint
+    assert "without root" in f.detail
